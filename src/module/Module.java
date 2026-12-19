@@ -10,6 +10,10 @@ import module.events.ModuleEventType;
 import module.moduleData.Capacity;
 import module.moduleData.Durability;
 import module.moduleData.EnergyConsumption;
+import module.types.energyRelated.EnergyModule;
+import module.types.research.ResearchModule;
+import module.types.residential.ResidentialModule;
+import serialization.dto.ModuleData;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -122,6 +126,40 @@ public abstract class Module implements IObservable {
 
     void restoreDurability(int value, int maxDurability) {
         this.durability = new Durability(value, maxDurability);
+    }
+
+    public static Module restoreFromData(ModuleData data) {
+        if (data == null) {
+            throw new IllegalArgumentException("Module data cannot be null");
+        }
+
+        Module module;
+
+        switch (data.getType()) {
+            case "EnergyModule":
+                module = new EnergyModule();
+                break;
+            case "ResearchModule":
+                module = new ResearchModule();
+                break;
+            case "ResidentialModule":
+                module = new ResidentialModule();
+                break;
+            default:
+                throw new IllegalArgumentException("Unknown module type: " + data.getType());
+        }
+
+        module.restoreId(data.getId());
+        module.setName(data.getName());
+        module.setState(data.getState());
+        module.changeEfficiency(data.getEfficiency() - module.getEfficiency());
+        module.restoreDurability(data.getDurability(), data.getMaxDurability());
+
+        module.energyConsumption.setValue(data.getEnergyConsumption());
+        module.capacity.setValue(data.getCapacity());
+        module.energyReserve = data.getEnergyReserve();
+
+        return module;
     }
 
     public boolean checkValidEfficiency(int efficiency) {

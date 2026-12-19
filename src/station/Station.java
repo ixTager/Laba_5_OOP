@@ -1,16 +1,19 @@
 package station;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.Iterator;
-import java.util.List;
+import java.time.Instant;
+import java.util.*;
 
 import log.ILogger;
 import log.impl.logger.NullLogger;
 import module.Module;
+import serialization.StationMemento;
+import serialization.dto.ActiveEventData;
+import serialization.dto.ModuleData;
+import serialization.dto.ResourcesData;
+import serialization.dto.StationStateData;
 
 public class Station implements Iterable<Module> {
-    private final int maxModules;
+    private int maxModules;
     private int energyReserve = 0;
     private List<Module> modules;
 
@@ -155,14 +158,83 @@ public class Station implements Iterable<Module> {
         return new StationIterator(modules);
     }
 
+    public void sortByEfficiency() {
+        modules.sort(Comparator.comparingInt(Module::getEfficiency));
+    }
+
+    public StationMemento createMemento() {
+        List<ModuleData> modulesData = new ArrayList<>();
+
+        for (int i = 0; i < modules.size(); i++) {
+            Module module = modules.get(i);
+
+            modulesData.add(new ModuleData(module.getId(), module.getType(), module.getName(),
+                    module.getEfficiency(), module.getEnergyReserve(), module.getState(),
+                    module.getDurability().getValue(), module.getDurability().getMaxDurability(),
+                    module.getEnergyConsumption().getValue(), module.getCapacity().getValue(),
+                    i));
+        }
+
+        ResourcesData resourcesData = new ResourcesData(energyReserve, -1, 0);
+
+        StationStateData stateData = new StationStateData(maxModules, modules.size(), 0,
+                0, 0, 0, 0, Set.of(),
+                Instant.now());
+
+        return new StationMemento(modulesData, resourcesData, stateData, List.<ActiveEventData>of(),
+                null, 1, null);
+    }
+
+    public void restore(StationMemento memento) {
+        if (memento == null) {
+            throw new IllegalArgumentException("Memento cannot be null");
+        }
+
+        if (memento.getVersion() != 1) {
+            throw new IllegalArgumentException("Unsupported memento version");
+        }
+
+        if (memento.getResourcesData() == null || memento.getStateData() == null) {
+            throw new IllegalArgumentException("Memento does not contain station data");
+        }
+
+        StationStateData stateData = memento.getStateData();
+        ResourcesData resourcesData = memento.getResourcesData();
+
+        if (stateData.currentModules() != memento.getModulesData().size()) {
+            throw new IllegalArgumentException("Module count does not match saved data");
+        }
+
+        List<Module> restoredModules = new ArrayList<>();
+
+        for (ModuleData moduleData : memento.getModulesData()) {
+            restoredModules.add(Module.restoreFromData(moduleData));
+        }
+
+        restoredModules.sort(
+                Comparator.comparingInt(module ->
+                        memento.getModulesData().stream()
+                                .filter(data -> data.getId() == module.getId())
+                                .findFirst()
+                                .orElseThrow()
+                                .position()
+                )
+        );
+
+        if (restoredModules.size() > stateData.maxModules())
+            throw new IllegalArgumentException("Saved module count exceeds maximum");
+
+        this.modules = restoredModules;
+        this.maxModules = stateData.maxModules();
+        this.energyReserve = resourcesData.stationEnergy();
+    }
+
+
     @Override
     public Iterator<Module> iterator() {
         return new StationIterator(modules);
     }
 
-    public void sortByEfficiency() {
-        modules.sort(Comparator.comparingInt(Module::getEfficiency));
-    }
 
     @Override
     public String toString() {
