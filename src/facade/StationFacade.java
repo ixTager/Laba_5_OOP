@@ -55,7 +55,7 @@ public class StationFacade implements CommandReceiver {
                 .setNext(new SaveStationHandler(this))
                 .setNext(new LoadStationHandler(this))
                 .setNext(new TriggerEventHandler(this))
-                .setNext(new HelpHandler());;
+                .setNext(new HelpHandler());
 
         return first;
     }

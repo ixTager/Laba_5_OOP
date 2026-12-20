@@ -8,16 +8,10 @@ import module.events.IObserver;
 import module.events.ModuleEvent;
 import module.events.ModuleEventType;
 import module.fabric.AdvancedModuleFactory;
-import module.fabric.ModuleFactory;
 import module.fabric.StandardModuleFactory;
 import module.moduleData.Capacity;
 import module.moduleData.Durability;
 import module.moduleData.EnergyConsumption;
-import module.types.energyRelated.EnergyModule;
-import module.types.energyRelated.impl.SolarModule;
-import module.types.research.ResearchModule;
-import module.types.research.impl.BiologyLab;
-import module.types.residential.ResidentialModule;
 import serialization.dto.ModuleData;
 
 import java.util.ArrayList;
