@@ -8,16 +8,24 @@ import log.LogEvent;
 import mediator.StationMediator;
 import module.Module;
 import proxy.LoggingProxy;
+import serialization.StationLoader;
+import serialization.StationMemento;
+import serialization.StationSaver;
+import station.Station;
 
+import java.io.IOException;
 import java.nio.file.Path;
 
 public class StationFacade implements CommandReceiver {
     private final StationMediator mediator;
+    private final Station station;
     private final Handler chain;
     private final ILogger logger_;
     private final LoggingProxy loggingProxy;
 
-    public StationFacade(StationMediator mediator, ILogger logger, LoggingProxy loggingProxy) {
+    public StationFacade(Station station, StationMediator mediator, ILogger logger, LoggingProxy loggingProxy) {
+        if (station == null)
+            throw new IllegalArgumentException("Station cannot be null");
         if (mediator == null)
             throw new IllegalArgumentException("Mediator cannot be null");
         if (logger == null)
@@ -28,6 +36,7 @@ public class StationFacade implements CommandReceiver {
         this.logger_ = logger;
         this.loggingProxy = loggingProxy;
         this.mediator = mediator;
+        this.station = station;
         this.chain = buildChain();
     }
 
@@ -45,7 +54,9 @@ public class StationFacade implements CommandReceiver {
                 .setNext(new ListModulesHandler(this))
                 .setNext(new SetLoggerHandler(this))
                 .setNext(new SetFormatHandler(this))
-                .setNext(new HelpHandler());
+                .setNext(new SaveStationHandler(station))
+                .setNext(new LoadStationHandler(station))
+                .setNext(new HelpHandler());;
 
         return first;
     }
@@ -71,6 +82,29 @@ public class StationFacade implements CommandReceiver {
 
             throw e;
         }
+    }
+
+    public void saveStation(String filename) {
+        try {
+            StationSaver saver = new StationSaver();
+            saver.save(station, filename);
+        }
+        catch (IOException e) {
+            throw new RuntimeException("Не удалось сохранить состояние станции", e);
+        }
+        loggingProxy.log(new LogEvent("INFO", "SAVE", "Station state saved to " + filename));
+    }
+
+    public void loadStation(String filename) {
+        try {
+            StationLoader loader = new StationLoader();
+            StationMemento memento = loader.load(filename);
+            station.restore(memento);
+        }
+        catch (IOException e) {
+            throw new RuntimeException("Не удалось загрузить состояние станции", e);
+        }
+        loggingProxy.log(new LogEvent("INFO", "LOAD", "Station state loaded from " + filename));
     }
 
     public void activateModule(int moduleId) {

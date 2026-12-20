@@ -7,11 +7,16 @@ import module.events.IObservable;
 import module.events.IObserver;
 import module.events.ModuleEvent;
 import module.events.ModuleEventType;
+import module.fabric.AdvancedModuleFactory;
+import module.fabric.ModuleFactory;
+import module.fabric.StandardModuleFactory;
 import module.moduleData.Capacity;
 import module.moduleData.Durability;
 import module.moduleData.EnergyConsumption;
 import module.types.energyRelated.EnergyModule;
+import module.types.energyRelated.impl.SolarModule;
 import module.types.research.ResearchModule;
+import module.types.research.impl.BiologyLab;
 import module.types.residential.ResidentialModule;
 import serialization.dto.ModuleData;
 
@@ -116,6 +121,31 @@ public abstract class Module implements IObservable {
         logger.log(new LogEvent(level, "MODULE:" + getType(), message));
     }
 
+    private static Module createModule(String type) {
+        if (type == null || type.isBlank())
+            throw new IllegalArgumentException("Module type cannot be null or blank");
+
+        StandardModuleFactory standardModuleFactory = new StandardModuleFactory();
+        AdvancedModuleFactory advancedModuleFactory = new AdvancedModuleFactory();
+
+        switch (type) {
+            case "SolarModule":
+                return standardModuleFactory.createEnergyModule();
+            case "ReactorModule":
+                return advancedModuleFactory.createEnergyModule();
+            case "BiologyLab":
+                return standardModuleFactory.createResearchModule("BiologyLab");
+            case "PhysicsLab":
+                return advancedModuleFactory.createResearchModule("PhysicsLab");
+            case "CrewCabin":
+                return standardModuleFactory.createResidentialModule();
+            case "MedicalCabin":
+                return advancedModuleFactory.createResidentialModule();
+            default:
+                throw new IllegalArgumentException("Unknown module type: " + type);
+        }
+    }
+
     void restoreId(int id) {
         if (id <= 0)
             throw new IllegalArgumentException("Module ID must be positive");
@@ -129,25 +159,10 @@ public abstract class Module implements IObservable {
     }
 
     public static Module restoreFromData(ModuleData data) {
-        if (data == null) {
+        if (data == null)
             throw new IllegalArgumentException("Module data cannot be null");
-        }
 
-        Module module;
-
-        switch (data.getType()) {
-            case "EnergyModule":
-                module = new EnergyModule();
-                break;
-            case "ResearchModule":
-                module = new ResearchModule();
-                break;
-            case "ResidentialModule":
-                module = new ResidentialModule();
-                break;
-            default:
-                throw new IllegalArgumentException("Unknown module type: " + data.getType());
-        }
+        Module module = createModule(data.getType());
 
         module.changeEfficiency(data.getEfficiency() - module.getEfficiency());
         module.getDurability().setValue(data.getHealth());

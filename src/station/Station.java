@@ -7,8 +7,6 @@ import log.ILogger;
 import log.impl.logger.NullLogger;
 import module.Module;
 import module.ModuleState;
-import module.events.ModuleEvent;
-import module.events.ModuleEventType;
 import serialization.StationMemento;
 import serialization.dto.ActiveEventData;
 import serialization.dto.ModuleData;
@@ -171,7 +169,7 @@ public class Station implements Iterable<Module> {
         for (int i = 0; i < modules.size(); i++) {
             Module module = modules.get(i);
 
-            modulesData.add(new ModuleData(module.getType(), module.getDurability().getValue(),
+            modulesData.add(new ModuleData(module.getClass().getSimpleName(), module.getDurability().getValue(),
                     module.getState() == ModuleState.ON, i, module.getEfficiency(),
                     module.getCapacity().getValue()));
         }

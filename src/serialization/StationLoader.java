@@ -6,10 +6,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class StationLoader {
-
     public StationMemento load(String filename) throws IOException {
         if (filename == null || filename.isBlank())
             throw new IllegalArgumentException("Filename cannot be empty");
+        if (!FileValidator.validate(filename))
+            throw new IllegalArgumentException("Save file validation failed");
 
         String fileContent = Files.readString(Path.of(filename), StandardCharsets.UTF_8);
 
