@@ -18,7 +18,6 @@ import java.nio.file.Path;
 
 public class StationFacade implements CommandReceiver {
     private final StationMediator mediator;
-    private final Station station;
     private final Handler chain;
     private final ILogger logger_;
     private final LoggingProxy loggingProxy;
@@ -36,7 +35,6 @@ public class StationFacade implements CommandReceiver {
         this.logger_ = logger;
         this.loggingProxy = loggingProxy;
         this.mediator = mediator;
-        this.station = station;
         this.chain = buildChain();
     }
 
@@ -54,8 +52,9 @@ public class StationFacade implements CommandReceiver {
                 .setNext(new ListModulesHandler(this))
                 .setNext(new SetLoggerHandler(this))
                 .setNext(new SetFormatHandler(this))
-                .setNext(new SaveStationHandler(station))
-                .setNext(new LoadStationHandler(station))
+                .setNext(new SaveStationHandler(this))
+                .setNext(new LoadStationHandler(this))
+                .setNext(new TriggerEventHandler(this))
                 .setNext(new HelpHandler());;
 
         return first;
@@ -72,8 +71,7 @@ public class StationFacade implements CommandReceiver {
             Command command = chain.handle(input);
             command.execute();
 
-            logger_.log(new LogEvent("INFO", "USER",
-                    "Command executed successfully: " + input));
+            logger_.log(new LogEvent("INFO", "USER", "Command executed successfully: " + input));
 
         }
         catch (RuntimeException e) {
@@ -84,10 +82,11 @@ public class StationFacade implements CommandReceiver {
         }
     }
 
+    @Override
     public void saveStation(String filename) {
         try {
             StationSaver saver = new StationSaver();
-            saver.save(station, filename);
+            saver.save(mediator.createMemento(), filename);
         }
         catch (IOException e) {
             throw new RuntimeException("Не удалось сохранить состояние станции", e);
@@ -95,16 +94,22 @@ public class StationFacade implements CommandReceiver {
         loggingProxy.log(new LogEvent("INFO", "SAVE", "Station state saved to " + filename));
     }
 
+    @Override
     public void loadStation(String filename) {
         try {
             StationLoader loader = new StationLoader();
             StationMemento memento = loader.load(filename);
-            station.restore(memento);
+            mediator.restore(memento);
         }
         catch (IOException e) {
             throw new RuntimeException("Не удалось загрузить состояние станции", e);
         }
         loggingProxy.log(new LogEvent("INFO", "LOAD", "Station state loaded from " + filename));
+    }
+
+    @Override
+    public void triggerEvent(String type, int strength, long duration, int moduleIndex) {
+        mediator.triggerEvent(type, strength, duration, moduleIndex);
     }
 
     public void activateModule(int moduleId) {

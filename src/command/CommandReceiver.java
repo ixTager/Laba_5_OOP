@@ -14,4 +14,7 @@ public interface CommandReceiver {
     void setLogger(String type, String filePath);
     void setFormat(String format);
     void damageModule(int moduleIndex, int amount);
+    void saveStation(String filename);
+    void loadStation(String filename);
+    void triggerEvent(String type, int strength, long duration, int moduleIndex);
 }

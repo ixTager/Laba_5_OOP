@@ -3,7 +3,14 @@ package command;
 import environment.Environment;
 import environment.EnvironmentAction;
 import environment.EnvironmentProxy;
+import environment.classes.AsteroidField;
+import environment.classes.DeepSpace;
+import environment.classes.EarthOrbit;
 import external.ExternalObject;
+import external.impl.CargoContainer;
+import external.impl.MeteorShower;
+import external.impl.SolarStorm;
+import external.impl.SpaceAnomaly;
 import log.ILogger;
 import log.LogEvent;
 import log.impl.logger.NullLogger;
@@ -13,6 +20,10 @@ import module.events.ModuleEvent;
 import module.types.research.ResearchModule;
 import module.types.residential.ResidentialModule;
 import serialization.StationMemento;
+import serialization.dto.ActiveEventData;
+import serialization.dto.EnvironmentData;
+import serialization.dto.ResourcesData;
+import serialization.dto.StationStateData;
 import station.Station;
 import module.Module;
 
@@ -34,12 +45,15 @@ public class CommandCenter implements IObserver {
 
     private final Set<Integer> destroyedModuleIds = new LinkedHashSet<>();
     private final List<Module> pendingRemoval = new ArrayList<>();
+    private final List<ActiveEventData> activeEvents = new ArrayList<>();
 
     public CommandCenter(Station station) {
         if (station == null)
             throw new IllegalArgumentException("Station cannot be null");
 
         this.station = station;
+
+        station.addRestoreListener(this::subscribeToModules);
     }
 
     private int durabilityPercent(Module module) {
@@ -157,11 +171,140 @@ public class CommandCenter implements IObserver {
         this.destroyedModuleIds.addAll(destroyedIds);
     }
 
+    public StationMemento createMemento() {
+        StationMemento base = station.createMemento();
+        StationStateData state = base.getStateData();
+        ResourcesData resources = base.getResourcesData();
+
+        ResourcesData fullResources = new ResourcesData(resources.energy(),
+                Math.max(0, getOxygenLevel()), Math.min(100, Math.max(0, getSafetyLevel())), 0, 0);
+
+        EnvironmentData environment;
+
+        if (proxy == null) {
+            environment = null;
+        }
+        else {
+            environment = new EnvironmentData(proxy.getName(), proxy.getHazardLevel(), proxy.getTemperature(),
+                    proxy.getRadiationLevel());
+        }
+
+        StationStateData fullState = new StationStateData(state.maxModules(), state.currentModules(),
+                environmentTypeIndex(), state.saveTimestamp());
+
+        return new StationMemento(base.getModulesData(), fullResources, fullState, captureActiveEvents(),
+                environment, base.getVersion(), null);
+    }
+
     public void restoreStation(StationMemento memento) {
+        if (memento == null)
+            throw new IllegalArgumentException("Memento cannot be null");
+
+        Runnable applyExtras = prepareExtras(memento.getEnvironmentData(), memento.getActiveEventsData());
+
         station.restore(memento);
+        applyExtras.run();
         subscribeToModules();
 
         System.out.println("Station restored");
+    }
+
+    public List<ActiveEventData> getActiveEvents() {
+        return List.copyOf(activeEvents);
+    }
+
+    public void triggerEvent(String type, int strength, long duration, int moduleIndex) {
+        if (moduleIndex < 0 || moduleIndex >= station.getStationSize())
+            throw new IllegalArgumentException("Module index is out of range");
+        if (duration < 0)
+            throw new IllegalArgumentException("Duration cannot be negative");
+
+        ExternalObject object = createExternalObject(type, strength);
+
+        Module target = null;
+        int index = 0;
+
+        for (Module module : station) {
+            if (index++ == moduleIndex) {
+                target = module;
+                break;
+            }
+        }
+
+        interact(object, target);
+
+        if (duration > 0)
+            activeEvents.add(new ActiveEventData(object.getType(), strength, duration, moduleIndex));
+
+        logger.log(new LogEvent("INFO", "STATION", "Event triggered: " + object.getType()
+                + ", strength " + strength + ", duration " + duration));
+    }
+
+    private int environmentTypeIndex() {
+        if (proxy == null) return -1;
+
+        return switch (proxy.getName()) {
+            case "Earth Orbit" -> 0;
+            case "Deep Space" -> 1;
+            case "Asteroid Field" -> 2;
+            default -> -1;
+        };
+    }
+
+    private List<ActiveEventData> captureActiveEvents() {
+        List<ActiveEventData> result = new ArrayList<>();
+
+        for (ActiveEventData event : activeEvents) {
+            if (event.affectedModuleIndex() < station.getStationSize())
+                result.add(event);
+        }
+
+        return result;
+    }
+
+    private static ExternalObject createExternalObject(String type, int strength) {
+        if (type == null || type.isBlank())
+            throw new IllegalArgumentException("Event type cannot be empty");
+
+        return switch (type.trim().toLowerCase().replace('_', ' ')) {
+            case "solar storm" -> new SolarStorm(strength);
+            case "meteor shower" -> new MeteorShower(strength);
+            case "cargo container" -> new CargoContainer(strength);
+            case "space anomaly" -> new SpaceAnomaly(strength);
+            default -> throw new IllegalArgumentException("Unknown event type: " + type);
+        };
+    }
+
+    private static Environment createEnvironment(String name) {
+        return switch (name) {
+            case "Earth Orbit" -> new EarthOrbit();
+            case "Deep Space" -> new DeepSpace();
+            case "Asteroid Field" -> new AsteroidField();
+            default -> throw new IllegalArgumentException("Unknown environment: " + name);
+        };
+    }
+
+    private Runnable prepareExtras(EnvironmentData environment, List<ActiveEventData> events) {
+        EnvironmentProxy newProxy = null;
+
+        if (environment != null && (proxy == null || !proxy.getName().equals(environment.type())))
+            newProxy = new EnvironmentProxy(createEnvironment(environment.type()));
+
+        List<ActiveEventData> restoredEvents = new ArrayList<>(events);
+
+        final EnvironmentProxy proxyToSet = newProxy;
+
+        return () -> {
+            if (proxyToSet != null)
+                this.proxy = proxyToSet;
+
+            activeEvents.clear();
+            activeEvents.addAll(restoredEvents);
+            pendingRemoval.clear();
+
+            for (Module module : station)
+                destroyedModuleIds.remove(module.getId());
+        };
     }
 
     public void add(Module module) {
@@ -197,6 +340,9 @@ public class CommandCenter implements IObserver {
         }
 
         flushDestroyed();
+        activeEvents.replaceAll(e -> new ActiveEventData(e.type(), e.strength(),
+                e.remainingTime() - 1, e.affectedModuleIndex()));
+        activeEvents.removeIf(e -> e.remainingTime() <= 0);
 
         logger.log(new LogEvent(
                 "INFO", "STATION", "Environment effects applied at tick " + tick));
@@ -246,9 +392,9 @@ public class CommandCenter implements IObserver {
         for (Module module : station) {
             System.out.println(
                     "#" + module.getId() + " " + module.getType()
-                        + " прочность " + module.getDurability().getValue() + "/" + module.getDurability().getMaxDurability()
-                        + ", эффективность " + module.getEfficiency()
-                        + ", состояние " + module.getState());
+                            + " прочность " + module.getDurability().getValue() + "/" + module.getDurability().getMaxDurability()
+                            + ", эффективность " + module.getEfficiency()
+                            + ", состояние " + module.getState());
         }
     }
 

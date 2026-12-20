@@ -18,6 +18,21 @@ public class EnvironmentProxy implements Environment {
     }
 
     @Override
+    public int getHazardLevel() {
+        return environment.getHazardLevel();
+    }
+
+    @Override
+    public double getTemperature() {
+        return environment.getTemperature();
+    }
+
+    @Override
+    public double getRadiationLevel() {
+        return environment.getRadiationLevel();
+    }
+
+    @Override
     public double getConsumptionMultiplier(Module module) {
         if (module == null)
             throw new IllegalArgumentException("Module cannot be null");

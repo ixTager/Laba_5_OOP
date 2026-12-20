@@ -25,4 +25,19 @@ public class EarthOrbit implements Environment {
         if (module == null)
             throw new IllegalArgumentException("Module cannot be null");
     }
+
+    @Override
+    public int getHazardLevel() {
+        return 10;
+    }
+
+    @Override
+    public double getTemperature() {
+        return 20.0;
+    }
+
+    @Override
+    public double getRadiationLevel() {
+        return 0.1;
+    }
 }

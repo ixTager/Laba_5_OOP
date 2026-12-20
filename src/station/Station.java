@@ -20,6 +20,8 @@ public class Station implements Iterable<Module> {
 
     private ILogger logger = new NullLogger();
 
+    private final List<Runnable> restoreListeners = new ArrayList<>();
+
     public Station() {
         this.maxModules = 1;
         this.modules = new ArrayList<>();
@@ -163,63 +165,94 @@ public class Station implements Iterable<Module> {
         modules.sort(Comparator.comparingInt(Module::getEfficiency));
     }
 
+    public void addRestoreListener(Runnable listener) {
+        if (listener == null)
+            throw new IllegalArgumentException("Listener cannot be null");
+
+        restoreListeners.add(listener);
+    }
+
+    public void notifyObservers() {
+        for (Runnable listener : new ArrayList<>(restoreListeners)) {
+            listener.run();
+        }
+    }
+
     public StationMemento createMemento() {
         List<ModuleData> modulesData = new ArrayList<>();
 
         for (int i = 0; i < modules.size(); i++) {
             Module module = modules.get(i);
+            String name = module.getName();
 
-            modulesData.add(new ModuleData(module.getClass().getSimpleName(), module.getDurability().getValue(),
+            if (name == null || name.isBlank())
+                name = module.getClass().getSimpleName();
+
+            modulesData.add(new ModuleData(module.getId(), name, module.getClass().getSimpleName(),
+                    module.getDurability().getValue(), module.getDurability().getMaxDurability(),
                     module.getState() == ModuleState.ON, i, module.getEfficiency(),
-                    module.getCapacity().getValue()));
+                    module.getCapacity().getValue(), module.getEnergyReserve(),
+                    module.getEnergyConsumption().getValue()));
         }
 
         ResourcesData resourcesData = new ResourcesData(energyReserve, 0, 0, 0, 0);
 
-        StationStateData stateData = new StationStateData(maxModules, modules.size(), 0, Instant.now());
+        StationStateData stateData = new StationStateData(maxModules, modules.size(), -1, Instant.now());
 
-        return new StationMemento(modulesData, resourcesData, stateData, List.<ActiveEventData>of(),
-                null, 1, null);
+        return new StationMemento(modulesData, resourcesData, stateData, List.<ActiveEventData>of(), null,
+                StationMemento.CURRENT_VERSION, null);
     }
 
     public void restore(StationMemento memento) {
-        if (memento == null) {
+        if (memento == null)
             throw new IllegalArgumentException("Memento cannot be null");
-        }
 
-        if (memento.getVersion() != 1) {
+        if (memento.getVersion() != StationMemento.CURRENT_VERSION)
             throw new IllegalArgumentException("Unsupported memento version");
-        }
 
-        if (memento.getResourcesData() == null || memento.getStateData() == null) {
+        if (memento.getResourcesData() == null || memento.getStateData() == null)
             throw new IllegalArgumentException("Memento does not contain station data");
-        }
 
         StationStateData stateData = memento.getStateData();
         ResourcesData resourcesData = memento.getResourcesData();
 
-        if (stateData.currentModules() != memento.getModulesData().size()) {
+        if (stateData.currentModules() != memento.getModulesData().size())
             throw new IllegalArgumentException("Module count does not match saved data");
-        }
 
-        List<Module> restoredModules = new ArrayList<>();
+        if (memento.getModulesData().size() > stateData.maxModules())
+            throw new IllegalArgumentException("Saved module count exceeds maximum");
 
         List<ModuleData> sortedData = new ArrayList<>(memento.getModulesData());
         sortedData.sort(Comparator.comparingInt(ModuleData::getPositionIndex));
+
+        Set<Integer> ids = new HashSet<>();
+
+        for (int i = 0; i < sortedData.size(); i++) {
+            ModuleData data = sortedData.get(i);
+
+            if (data.getPositionIndex() != i)
+                throw new IllegalArgumentException("Module positions must be unique and contiguous");
+            if (!ids.add(data.getId()))
+                throw new IllegalArgumentException("Duplicate module ID in saved data: " + data.getId());
+        }
+
+        for (ActiveEventData event : memento.getActiveEventsData()) {
+            if (event.affectedModuleIndex() >= sortedData.size())
+                throw new IllegalArgumentException("Active event refers to a missing module");
+        }
+
+        List<Module> restoredModules = new ArrayList<>();
 
         for (ModuleData moduleData : sortedData) {
             restoredModules.add(Module.restoreFromData(moduleData));
         }
 
-        if (restoredModules.size() > stateData.maxModules()) {
-            throw new IllegalArgumentException("Saved module count exceeds maximum");
-        }
-
         this.modules = restoredModules;
         this.maxModules = stateData.maxModules();
         this.energyReserve = resourcesData.energy();
-    }
 
+        notifyObservers();
+    }
 
     @Override
     public Iterator<Module> iterator() {

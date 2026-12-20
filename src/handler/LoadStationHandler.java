@@ -1,18 +1,17 @@
-
 package handler;
 
 import command.Command;
+import command.CommandReceiver;
 import command.LoadStationCommand;
-import station.Station;
 
 public class LoadStationHandler extends Handler {
-    private final Station station;
+    private final CommandReceiver commandReceiver;
 
-    public LoadStationHandler(Station station) {
-        if (station == null)
-            throw new IllegalArgumentException("Station cannot be null");
+    public LoadStationHandler(CommandReceiver commandReceiver) {
+        if (commandReceiver == null)
+            throw new IllegalArgumentException("CommandReceiver cannot be null");
 
-        this.station = station;
+        this.commandReceiver = commandReceiver;
     }
 
     @Override
@@ -28,6 +27,6 @@ public class LoadStationHandler extends Handler {
         if (parts.length != 2)
             throw new IllegalArgumentException("Usage: load <filename>");
 
-        return new LoadStationCommand(station, parts[1]);
+        return new LoadStationCommand(commandReceiver, parts[1]);
     }
 }

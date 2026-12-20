@@ -3,6 +3,7 @@ package mediator;
 import java.util.List;
 import module.Module;
 import module.events.IObserver;
+import serialization.StationMemento;
 
 public interface StationMediator extends IObserver {
     Module findModule(int moduleId);
@@ -21,4 +22,7 @@ public interface StationMediator extends IObserver {
     void consumeEnergyForTick();
     int getDamageNotifications();
     void damageModule(int moduleIndex, int amount);
+    StationMemento createMemento();
+    void restore(StationMemento memento);
+    void triggerEvent(String type, int strength, long duration, int moduleIndex);
 }

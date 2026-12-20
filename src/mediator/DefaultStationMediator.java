@@ -8,6 +8,7 @@ import module.Module;
 import module.events.ModuleEvent;
 import module.fabric.ModuleFactory;
 import module.types.energyRelated.EnergyModule;
+import serialization.StationMemento;
 import station.Station;
 
 import java.util.ArrayList;
@@ -26,7 +27,7 @@ public class DefaultStationMediator implements StationMediator {
     }
 
     public DefaultStationMediator(Station station, CommandCenter commandCenter,
-                              ModuleFactory moduleFactory, ILogger logger) {
+                                  ModuleFactory moduleFactory, ILogger logger) {
         if (station == null)
             throw new IllegalArgumentException("Station cannot be null");
         if (commandCenter == null)
@@ -45,6 +46,11 @@ public class DefaultStationMediator implements StationMediator {
         this.commandCenter.setLogger(logger);
         this.station.setLogger(logger);
 
+        attachModules();
+        this.station.addRestoreListener(this::attachModules);
+    }
+
+    private void attachModules() {
         for (Module module : station) {
             module.setLogger(logger);
             module.subscribe(this);
@@ -58,14 +64,14 @@ public class DefaultStationMediator implements StationMediator {
     private String printModuleStat(Module module, int index) {
         return
                 "Index: " + index
-                + ", ID: " + module.getId()
-                + ", Type: " + module.getType()
-                + ", Name: " + module.getName()
-                + ", State: " + module.getState()
-                + ", Efficiency: " + module.getEfficiency()
-                + ", Durability: " + module.getDurability().getValue()
-                + ", Energy: " + module.getEnergyReserve()
-                + "/" + module.getCapacity().getValue();
+                        + ", ID: " + module.getId()
+                        + ", Type: " + module.getType()
+                        + ", Name: " + module.getName()
+                        + ", State: " + module.getState()
+                        + ", Efficiency: " + module.getEfficiency()
+                        + ", Durability: " + module.getDurability().getValue()
+                        + ", Energy: " + module.getEnergyReserve()
+                        + "/" + module.getCapacity().getValue();
     }
 
     private void handleDamage(ModuleEvent event) {
@@ -76,7 +82,7 @@ public class DefaultStationMediator implements StationMediator {
         damageNotifications++;
 
         commandCenter.reportAlert("Module damaged: " + module.getName() + " (ID: " + module.getId()
-                        + "), damage: " + event.getAmount());
+                + "), damage: " + event.getAmount());
 
         log("WARNING", "Module damaged: " + module.getName()
                 + " (ID: " + module.getId()
@@ -298,6 +304,22 @@ public class DefaultStationMediator implements StationMediator {
         }
 
         return success;
+    }
+
+    @Override
+    public StationMemento createMemento() {
+        return commandCenter.createMemento();
+    }
+
+    @Override
+    public void restore(StationMemento memento) {
+        commandCenter.restoreStation(memento);
+    }
+
+    @Override
+    public void triggerEvent(String type, int strength, long duration, int moduleIndex) {
+        commandCenter.triggerEvent(type, strength, duration, moduleIndex);
+        log("INFO", "Event triggered: " + type + ", module index " + moduleIndex);
     }
 
     @Override

@@ -21,12 +21,17 @@ public final class StationSerializer {
         for (ModuleData module : memento.getModulesData()) {
             Map<String, Object> data = new LinkedHashMap<>();
 
+            data.put("id", module.getId());
+            data.put("name", module.getName());
             data.put("type", module.getType());
             data.put("health", module.getHealth());
+            data.put("maxHealth", module.getMaxHealth());
             data.put("isActive", module.isActive());
             data.put("positionIndex", module.getPositionIndex());
             data.put("efficiency", module.getEfficiency());
             data.put("capacity", module.getCapacity());
+            data.put("energyReserve", module.getEnergyReserve());
+            data.put("energyConsumption", module.getEnergyConsumption());
 
             modules.add(data);
         }
@@ -115,12 +120,17 @@ public final class StationSerializer {
             Map<String, Object> data = asObject(item, "module");
 
             modules.add(new ModuleData(
+                    getInt(data, "id"),
+                    getString(data, "name"),
                     getString(data, "type"),
                     getInt(data, "health"),
+                    getInt(data, "maxHealth"),
                     getBoolean(data, "isActive"),
                     getInt(data, "positionIndex"),
                     getInt(data, "efficiency"),
-                    getInt(data, "capacity")
+                    getInt(data, "capacity"),
+                    getInt(data, "energyReserve"),
+                    getInt(data, "energyConsumption")
             ));
         }
 

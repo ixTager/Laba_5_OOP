@@ -5,6 +5,8 @@ import serialization.dto.*;
 import java.util.List;
 
 public final class StationMemento {
+    public static final int CURRENT_VERSION = 1;
+
     private final List<ModuleData> modulesData;
     private final ResourcesData resourcesData;
     private final StationStateData stateData;
@@ -15,7 +17,7 @@ public final class StationMemento {
     private final String checksum;
 
     public StationMemento(List<ModuleData> modulesData, ResourcesData resourcesData,
-            StationStateData stateData, List<ActiveEventData> activeEventsData, EnvironmentData environmentData,
+                          StationStateData stateData, List<ActiveEventData> activeEventsData, EnvironmentData environmentData,
                           int version, String checksum) {
         if (modulesData == null || activeEventsData == null)
             throw new IllegalArgumentException("Data lists cannot be null");
@@ -29,6 +31,11 @@ public final class StationMemento {
         this.environmentData = environmentData;
         this.version = version;
         this.checksum = checksum;
+    }
+
+    public StationMemento withChecksum(String newChecksum) {
+        return new StationMemento(modulesData, resourcesData, stateData, activeEventsData,
+                environmentData, version, newChecksum);
     }
 
     public List<ModuleData> getModulesData() {

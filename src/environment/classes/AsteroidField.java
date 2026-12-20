@@ -41,4 +41,19 @@ public class AsteroidField implements Environment {
 
         InteractionStrategies.forModule(module, DAMAGE_AMOUNT).apply(module);
     }
+
+    @Override
+    public int getHazardLevel() {
+        return 40;
+    }
+
+    @Override
+    public double getTemperature() {
+        return -100.0;
+    }
+
+    @Override
+    public double getRadiationLevel() {
+        return 1.0;
+    }
 }

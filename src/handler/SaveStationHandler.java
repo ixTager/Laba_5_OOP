@@ -1,17 +1,17 @@
 package handler;
 
 import command.Command;
+import command.CommandReceiver;
 import command.SaveStationCommand;
-import station.Station;
 
 public class SaveStationHandler extends Handler {
-    private final Station station;
+    private final CommandReceiver commandReceiver;
 
-    public SaveStationHandler(Station station) {
-        if (station == null)
-            throw new IllegalArgumentException("Station cannot be null");
+    public SaveStationHandler(CommandReceiver commandReceiver) {
+        if (commandReceiver == null)
+            throw new IllegalArgumentException("CommandReceiver cannot be null");
 
-        this.station = station;
+        this.commandReceiver = commandReceiver;
     }
 
     @Override
@@ -27,6 +27,6 @@ public class SaveStationHandler extends Handler {
         if (parts.length != 2)
             throw new IllegalArgumentException("Usage: save <filename>");
 
-        return new SaveStationCommand(station, parts[1]);
+        return new SaveStationCommand(commandReceiver, parts[1]);
     }
 }

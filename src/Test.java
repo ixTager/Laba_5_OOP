@@ -1,6 +1,8 @@
 import command.CommandCenter;
 import environment.Environment;
 import environment.EnvironmentAction;
+import environment.classes.AsteroidField;
+import environment.classes.DeepSpace;
 import facade.StationFacade;
 import log.impl.logger.ConsoleLogger;
 import mediator.DefaultStationMediator;
@@ -16,6 +18,8 @@ import station.Station;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 public class Test {
     private static final int STATION_CAPACITY = 10;
@@ -280,6 +284,61 @@ public class Test {
         }
     }
 
+    public void fullStateRoundTrip() {
+        System.out.println("\n Проверка полного круга сохранения ");
+
+        Station station = new Station(STATION_CAPACITY);
+        CommandCenter commandCenter = new CommandCenter(station);
+
+        StationFacade facade = createFacade(station, commandCenter, new StandardModuleFactory());
+        commandCenter.setEnvironment(new DeepSpace());
+
+        facade.processInput("build crew Cabin");
+        facade.processInput("build solar Panel");
+        station.addEnergy(100);
+        station.consumeEnergy(20);
+        facade.processInput("trigger event solar_storm 2 4 1");
+        facade.processInput("save full.sav");
+
+        List<String> before = describeModules(station);
+        int savedEnergy = station.getEnergyReserve();
+        int savedEvents = commandCenter.getActiveEvents().size();
+        long savedRemaining = commandCenter.getActiveEvents().get(0).remainingTime();
+
+        facade.processInput("build biology Lab");
+        station.consumeEnergy(10);
+        commandCenter.setEnvironment(new AsteroidField());
+        facade.processInput("load full.sav");
+
+        boolean ok = describeModules(station).equals(before)
+                && station.getEnergyReserve() == savedEnergy
+                && commandCenter.getProxy().getName().equals("Deep Space")
+                && commandCenter.getActiveEvents().size() == savedEvents
+                && commandCenter.getActiveEvents().get(0).remainingTime() == savedRemaining
+                && commandCenter.getActiveEvents().get(0).affectedModuleIndex() == 1;
+
+        int damageBefore = commandCenter.getDamageEvents();
+        facade.processInput("damage 0");
+        boolean resubscribed = commandCenter.getDamageEvents() > damageBefore;
+
+        System.out.println(ok ? "ID, имена, прочность, энергия, окружение и события восстановлены."
+                : "Ошибка: состояние восстановлено не полностью.");
+        System.out.println(resubscribed ? "Подписка модулей на командный центр восстановлена."
+                : "Ошибка: модули не подписаны на командный центр после загрузки.");
+    }
+
+    private List<String> describeModules(Station station) {
+        List<String> result = new ArrayList<>();
+
+        for (Module module : station) {
+            result.add(module.getId() + "|" + module.getName() + "|" + module.getType() + "|"
+                    + module.getDurability().getValue() + "/" + module.getDurability().getMaxDurability() + "|"
+                    + module.getState() + "|" + module.getEfficiency() + "|" + module.getEnergyReserve());
+        }
+
+        return result;
+    }
+
     public static void main(String[] args) {
         Test test = new Test();
 
@@ -290,5 +349,6 @@ public class Test {
         test.serializationOfAllCategories();
         test.restorationAfterLoading();
         test.loadingWithInvalidChecksum();
+        test.fullStateRoundTrip();
     }
 }

@@ -54,7 +54,7 @@ public abstract class Module implements IObservable {
     }
 
     public Module(int efficiency, String name, ModuleState state, Durability durability,
-            EnergyConsumption energyConsumption, Capacity capacity) {
+                  EnergyConsumption energyConsumption, Capacity capacity) {
         if (!checkValidEfficiency(efficiency)) throw new IllegalArgumentException("Invalid efficiency");
 
         this.id = ++nextId;
@@ -164,10 +164,21 @@ public abstract class Module implements IObservable {
 
         Module module = createModule(data.getType());
 
-        module.changeEfficiency(data.getEfficiency() - module.getEfficiency());
-        module.getDurability().setValue(data.getHealth());
+        if (!module.checkValidEfficiency(data.getEfficiency()))
+            throw new IllegalArgumentException("Invalid efficiency in saved data");
+
+        module.restoreId(data.getId());
+        module.setName(data.getName());
+        module.efficiency = data.getEfficiency();
+        module.restoreDurability(data.getHealth(), data.getMaxHealth());
         module.setState(data.isActive() ? ModuleState.ON : ModuleState.OFF);
         module.getCapacity().setValue(data.getCapacity());
+        module.getEnergyConsumption().setValue(data.getEnergyConsumption());
+
+        if (data.getEnergyReserve() > module.getCapacity().getValue())
+            throw new IllegalArgumentException("Saved module energy exceeds capacity");
+
+        module.energyReserve = data.getEnergyReserve();
 
         return module;
     }

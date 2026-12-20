@@ -39,4 +39,19 @@ public class DeepSpace implements Environment {
             InteractionStrategies.forModule(module, PERIODIC_DAMAGE).apply(module);
         }
     }
+
+    @Override
+    public int getHazardLevel() {
+        return 60;
+    }
+
+    @Override
+    public double getTemperature() {
+        return -270.0;
+    }
+
+    @Override
+    public double getRadiationLevel() {
+        return 5.0;
+    }
 }
