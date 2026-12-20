@@ -13,6 +13,10 @@ public final class JsonParser {
         this.json = json;
     }
 
+    private boolean isDigit(char value) {
+        return value >= '0' && value <= '9';
+    }
+
     public static Object parse(String json) {
         JsonParser parser = new JsonParser(json);
         Object result = parser.parseValue();
@@ -47,7 +51,7 @@ public final class JsonParser {
             case 'n':
                 return parseLiteral("null", null);
             default:
-                if (current == '-' || Character.isDigit(current))
+                if (current == '-' || isDigit(current))
                     return parseNumber();
 
                 throw error("Unexpected character");
@@ -194,14 +198,14 @@ public final class JsonParser {
         consume('-');
 
         if (consume('0')) {
-            if (position < json.length() && Character.isDigit(json.charAt(position)))
+            if (position < json.length() && isDigit(json.charAt(position)))
                 throw error("Leading zero in number");
         }
         else {
             if (position >= json.length() || !isDigitOneToNine(json.charAt(position)))
                 throw error("Invalid number");
 
-            while (position < json.length() && Character.isDigit(json.charAt(position)))
+            while (position < json.length() && isDigit(json.charAt(position)))
                 position++;
         }
 
@@ -210,10 +214,10 @@ public final class JsonParser {
         if (consume('.')) {
             decimal = true;
 
-            if (position >= json.length() || !Character.isDigit(json.charAt(position)))
+            if (position >= json.length() || !isDigit(json.charAt(position)))
                 throw error("Invalid decimal number");
 
-            while (position < json.length() && Character.isDigit(json.charAt(position)))
+            while (position < json.length() && isDigit(json.charAt(position)))
                 position++;
         }
 
@@ -225,18 +229,24 @@ public final class JsonParser {
                     && (json.charAt(position) == '+' || json.charAt(position) == '-'))
                 position++;
 
-            if (position >= json.length() || !Character.isDigit(json.charAt(position)))
+            if (position >= json.length() || !isDigit(json.charAt(position)))
                 throw error("Invalid exponent");
 
-            while (position < json.length() && Character.isDigit(json.charAt(position)))
+            while (position < json.length() && isDigit(json.charAt(position)))
                 position++;
         }
 
         String number = json.substring(start, position);
 
         try {
-            if (decimal)
-                return Double.parseDouble(number);
+            if (decimal) {
+                double result = Double.parseDouble(number);
+
+                if (!Double.isFinite(result))
+                    throw error("Number is out of range");
+
+                return result;
+            }
 
             return Long.parseLong(number);
         }

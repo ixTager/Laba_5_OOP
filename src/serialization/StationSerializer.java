@@ -164,6 +164,10 @@ public final class StationSerializer {
             );
         }
 
+        if (resources == null || state == null) {
+            throw new IllegalArgumentException("Memento does not contain station data");
+        }
+
         List<ActiveEventData> events = new ArrayList<>();
 
         for (Object item : getArray(root, "activeEventsData")) {
