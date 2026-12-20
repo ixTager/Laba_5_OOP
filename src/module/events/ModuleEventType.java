@@ -5,5 +5,6 @@ public enum ModuleEventType {
     DAMAGED,
     ENERGY_CONSUMED,
     ENERGY_RECEIVED,
-    DESTROYED
+    DESTROYED,
+    RESTORED
 }

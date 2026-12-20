@@ -12,6 +12,7 @@ import module.events.IObserver;
 import module.events.ModuleEvent;
 import module.types.research.ResearchModule;
 import module.types.residential.ResidentialModule;
+import serialization.StationMemento;
 import station.Station;
 import module.Module;
 
@@ -154,6 +155,13 @@ public class CommandCenter implements IObserver {
 
         this.destroyedModuleIds.clear();
         this.destroyedModuleIds.addAll(destroyedIds);
+    }
+
+    public void restoreStation(StationMemento memento) {
+        station.restore(memento);
+        subscribeToModules();
+
+        System.out.println("Station restored");
     }
 
     public void add(Module module) {
@@ -349,6 +357,7 @@ public class CommandCenter implements IObserver {
             case ACTIVATED -> activations++;
             case ENERGY_CONSUMED -> moduleEnergyConsumed += event.getAmount();
             case ENERGY_RECEIVED -> {}
+            case RESTORED -> System.out.println("Station restored");
         }
     }
 

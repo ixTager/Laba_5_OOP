@@ -6,6 +6,9 @@ import java.util.*;
 import log.ILogger;
 import log.impl.logger.NullLogger;
 import module.Module;
+import module.ModuleState;
+import module.events.ModuleEvent;
+import module.events.ModuleEventType;
 import serialization.StationMemento;
 import serialization.dto.ActiveEventData;
 import serialization.dto.ModuleData;
@@ -168,18 +171,14 @@ public class Station implements Iterable<Module> {
         for (int i = 0; i < modules.size(); i++) {
             Module module = modules.get(i);
 
-            modulesData.add(new ModuleData(module.getId(), module.getType(), module.getName(),
-                    module.getEfficiency(), module.getEnergyReserve(), module.getState(),
-                    module.getDurability().getValue(), module.getDurability().getMaxDurability(),
-                    module.getEnergyConsumption().getValue(), module.getCapacity().getValue(),
-                    i));
+            modulesData.add(new ModuleData(module.getType(), module.getDurability().getValue(),
+                    module.getState() == ModuleState.ON, i, module.getEfficiency(),
+                    module.getCapacity().getValue()));
         }
 
-        ResourcesData resourcesData = new ResourcesData(energyReserve, -1, 0);
+        ResourcesData resourcesData = new ResourcesData(energyReserve, 0, 0, 0, 0);
 
-        StationStateData stateData = new StationStateData(maxModules, modules.size(), 0,
-                0, 0, 0, 0, Set.of(),
-                Instant.now());
+        StationStateData stateData = new StationStateData(maxModules, modules.size(), 0, Instant.now());
 
         return new StationMemento(modulesData, resourcesData, stateData, List.<ActiveEventData>of(),
                 null, 1, null);
@@ -207,26 +206,20 @@ public class Station implements Iterable<Module> {
 
         List<Module> restoredModules = new ArrayList<>();
 
-        for (ModuleData moduleData : memento.getModulesData()) {
+        List<ModuleData> sortedData = new ArrayList<>(memento.getModulesData());
+        sortedData.sort(Comparator.comparingInt(ModuleData::getPositionIndex));
+
+        for (ModuleData moduleData : sortedData) {
             restoredModules.add(Module.restoreFromData(moduleData));
         }
 
-        restoredModules.sort(
-                Comparator.comparingInt(module ->
-                        memento.getModulesData().stream()
-                                .filter(data -> data.getId() == module.getId())
-                                .findFirst()
-                                .orElseThrow()
-                                .position()
-                )
-        );
-
-        if (restoredModules.size() > stateData.maxModules())
+        if (restoredModules.size() > stateData.maxModules()) {
             throw new IllegalArgumentException("Saved module count exceeds maximum");
+        }
 
         this.modules = restoredModules;
         this.maxModules = stateData.maxModules();
-        this.energyReserve = resourcesData.stationEnergy();
+        this.energyReserve = resourcesData.energy();
     }
 
 

@@ -6,10 +6,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.zip.CRC32;
 
 public class StationSaver {
     private String calculateChecksum(String data) {
-        java.util.zip.CRC32 crc32 = new java.util.zip.CRC32();
+        CRC32 crc32 = new CRC32();
         crc32.update(data.getBytes(StandardCharsets.UTF_8));
 
         return Long.toHexString(crc32.getValue());

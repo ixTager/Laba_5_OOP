@@ -1,6 +1,5 @@
 package serialization;
 
-import module.ModuleState;
 import serialization.dto.*;
 
 import java.time.Instant;
@@ -22,17 +21,12 @@ public final class StationSerializer {
         for (ModuleData module : memento.getModulesData()) {
             Map<String, Object> data = new LinkedHashMap<>();
 
-            data.put("id", module.getId());
             data.put("type", module.getType());
-            data.put("name", module.getName());
+            data.put("health", module.getHealth());
+            data.put("isActive", module.isActive());
+            data.put("positionIndex", module.getPositionIndex());
             data.put("efficiency", module.getEfficiency());
-            data.put("energyReserve", module.getEnergyReserve());
-            data.put("state", module.getState().name());
-            data.put("durability", module.getDurability());
-            data.put("maxDurability", module.getMaxDurability());
-            data.put("energyConsumption", module.getEnergyConsumption());
             data.put("capacity", module.getCapacity());
-            data.put("position", module.position());
 
             modules.add(data);
         }
@@ -47,9 +41,11 @@ public final class StationSerializer {
         else {
             Map<String, Object> data = new LinkedHashMap<>();
 
-            data.put("stationEnergy", resources.stationEnergy());
-            data.put("oxygenLevel", resources.oxygenLevel());
+            data.put("energy", resources.energy());
+            data.put("oxygen", resources.oxygen());
             data.put("safetyLevel", resources.safetyLevel());
+            data.put("fuel", resources.fuel());
+            data.put("water", resources.water());
 
             root.put("resourcesData", data);
         }
@@ -64,13 +60,8 @@ public final class StationSerializer {
 
             data.put("maxModules", state.maxModules());
             data.put("currentModules", state.currentModules());
-            data.put("totalDamage", state.totalDamage());
-            data.put("damageEvents", state.damageEvents());
-            data.put("activations", state.activations());
-            data.put("moduleEnergyConsumed", state.moduleEnergyConsumed());
-            data.put("stationEnergyConsumed", state.stationEnergyConsumed());
-            data.put("destroyedModuleIds", new ArrayList<>(state.destroyedModuleIds()));
-            data.put("savedAt", state.savedAt().toString());
+            data.put("environmentType", state.environmentType());
+            data.put("saveTimestamp", state.saveTimestamp().toString());
 
             root.put("stateData", data);
         }
@@ -83,7 +74,7 @@ public final class StationSerializer {
             data.put("type", event.type());
             data.put("strength", event.strength());
             data.put("remainingTime", event.remainingTime());
-            data.put("affectedModuleId", event.affectedModuleId());
+            data.put("affectedModuleIndex", event.affectedModuleIndex());
 
             events.add(data);
         }
@@ -97,7 +88,11 @@ public final class StationSerializer {
         }
         else {
             Map<String, Object> data = new LinkedHashMap<>();
+
             data.put("type", environment.type());
+            data.put("hazardLevel", environment.hazardLevel());
+            data.put("temperature", environment.temperature());
+            data.put("radiationLevel", environment.radiationLevel());
 
             root.put("environmentData", data);
         }
@@ -119,21 +114,14 @@ public final class StationSerializer {
         for (Object item : getArray(root, "modulesData")) {
             Map<String, Object> data = asObject(item, "module");
 
-            ModuleState moduleState;
-
-            try {
-                moduleState = ModuleState.valueOf(getString(data, "state"));
-            }
-            catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("Invalid module state", e);
-            }
-
-            modules.add(new ModuleData(getInt(data, "id"), getString(data, "type"),
-                    getString(data, "name"), getInt(data, "efficiency"),
-                    getInt(data, "energyReserve"), moduleState,
-                    getInt(data, "durability"), getInt(data, "maxDurability"),
-                    getInt(data, "energyConsumption"), getInt(data, "capacity"),
-                    getInt(data, "position")));
+            modules.add(new ModuleData(
+                    getString(data, "type"),
+                    getInt(data, "health"),
+                    getBoolean(data, "isActive"),
+                    getInt(data, "positionIndex"),
+                    getInt(data, "efficiency"),
+                    getInt(data, "capacity")
+            ));
         }
 
         ResourcesData resources = null;
@@ -143,8 +131,12 @@ public final class StationSerializer {
         if (resourcesObject != null) {
             Map<String, Object> data = asObject(resourcesObject, "resourcesData");
 
-            resources = new ResourcesData(getInt(data, "stationEnergy"),
-                    getInt(data, "oxygenLevel"), getInt(data, "safetyLevel")
+            resources = new ResourcesData(
+                    getInt(data, "energy"),
+                    getInt(data, "oxygen"),
+                    getInt(data, "safetyLevel"),
+                    getInt(data, "fuel"),
+                    getInt(data, "water")
             );
         }
 
@@ -155,25 +147,21 @@ public final class StationSerializer {
         if (stateObject != null) {
             Map<String, Object> data = asObject(stateObject, "stateData");
 
-            Set<Integer> destroyedIds = new HashSet<>();
-
-            for (Object id : getArray(data, "destroyedModuleIds")) {
-                destroyedIds.add(asInt(id, "destroyedModuleIds"));
-            }
-
-            Instant savedAt;
+            Instant saveTimestamp;
 
             try {
-                savedAt = Instant.parse(getString(data, "savedAt"));
+                saveTimestamp = Instant.parse(getString(data, "saveTimestamp"));
             }
             catch (RuntimeException e) {
                 throw new IllegalArgumentException("Invalid save timestamp", e);
             }
 
-            state = new StationStateData(getInt(data, "maxModules"), getInt(data, "currentModules"),
-                    getInt(data, "totalDamage"), getInt(data, "damageEvents"),
-                    getInt(data, "activations"), getInt(data, "moduleEnergyConsumed"),
-                    getInt(data, "stationEnergyConsumed"), destroyedIds, savedAt);
+            state = new StationStateData(
+                    getInt(data, "maxModules"),
+                    getInt(data, "currentModules"),
+                    getInt(data, "environmentType"),
+                    saveTimestamp
+            );
         }
 
         List<ActiveEventData> events = new ArrayList<>();
@@ -181,8 +169,12 @@ public final class StationSerializer {
         for (Object item : getArray(root, "activeEventsData")) {
             Map<String, Object> data = asObject(item, "active event");
 
-            events.add(new ActiveEventData(getString(data, "type"), getInt(data, "strength"),
-                    getLong(data, "remainingTime"), getInt(data, "affectedModuleId")));
+            events.add(new ActiveEventData(
+                    getString(data, "type"),
+                    getInt(data, "strength"),
+                    getLong(data, "remainingTime"),
+                    getInt(data, "affectedModuleIndex")
+            ));
         }
 
         EnvironmentData environment = null;
@@ -191,7 +183,13 @@ public final class StationSerializer {
 
         if (environmentObject != null) {
             Map<String, Object> data = asObject(environmentObject, "environmentData");
-            environment = new EnvironmentData(getString(data, "type"));
+
+            environment = new EnvironmentData(
+                    getString(data, "type"),
+                    getInt(data, "hazardLevel"),
+                    getDouble(data, "temperature"),
+                    getDouble(data, "radiationLevel")
+            );
         }
 
         return new StationMemento(modules, resources, state, events, environment, version, null);
@@ -236,7 +234,9 @@ public final class StationSerializer {
     }
 
     private static int asInt(Object value, String field) {
-        if (!(value instanceof Long number) || number < Integer.MIN_VALUE || number > Integer.MAX_VALUE)
+        if (!(value instanceof Long number)
+                || number < Integer.MIN_VALUE
+                || number > Integer.MAX_VALUE)
             throw new IllegalArgumentException("Expected integer: " + field);
 
         return number.intValue();
@@ -249,6 +249,24 @@ public final class StationSerializer {
             throw new IllegalArgumentException("Expected long integer: " + key);
 
         return (Long) value;
+    }
+
+    private static double getDouble(Map<String, Object> object, String key) {
+        Object value = object.get(key);
+
+        if (!(value instanceof Number number))
+            throw new IllegalArgumentException("Expected number: " + key);
+
+        return number.doubleValue();
+    }
+
+    private static boolean getBoolean(Map<String, Object> object, String key) {
+        Object value = object.get(key);
+
+        if (!(value instanceof Boolean))
+            throw new IllegalArgumentException("Expected boolean: " + key);
+
+        return (Boolean) value;
     }
 
     private static String writeJson(Object value) {

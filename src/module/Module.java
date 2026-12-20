@@ -149,15 +149,10 @@ public abstract class Module implements IObservable {
                 throw new IllegalArgumentException("Unknown module type: " + data.getType());
         }
 
-        module.restoreId(data.getId());
-        module.setName(data.getName());
-        module.setState(data.getState());
         module.changeEfficiency(data.getEfficiency() - module.getEfficiency());
-        module.restoreDurability(data.getDurability(), data.getMaxDurability());
-
-        module.energyConsumption.setValue(data.getEnergyConsumption());
-        module.capacity.setValue(data.getCapacity());
-        module.energyReserve = data.getEnergyReserve();
+        module.getDurability().setValue(data.getHealth());
+        module.setState(data.isActive() ? ModuleState.ON : ModuleState.OFF);
+        module.getCapacity().setValue(data.getCapacity());
 
         return module;
     }
