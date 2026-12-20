@@ -25,6 +25,8 @@ abstract class Module {
   + subscribe(observer): void
   + unsubscribe(observer): void
   + notifyObservers(event): void
+  + createModule(type): Module
+  + {static} restoreFromData(data): Module
 }
 
 class ResidentialModule
@@ -74,6 +76,8 @@ class Station {
   + getIterator(): Iterator
   + findById(id): Module
   + getStationSize(): int
+  + createMemento(): StationMemento
+  + restore(memento): void
 }
 
 class StationIterator {
@@ -335,6 +339,8 @@ class StatusCommand
 class DamageCommand
 class SetLoggerCommand
 class SetFormatCommand
+class SaveStationCommand
+class LoadStationCommand
 
 Command <|.. ActivateModuleCommand
 Command <|.. DeactivateModuleCommand
@@ -347,6 +353,8 @@ Command <|.. StatusCommand
 Command <|.. DamageCommand
 Command <|.. SetLoggerCommand
 Command <|.. SetFormatCommand
+Command <|.. SaveStationCommand
+Command <|.. LoadStationCommand
 
 CommandReceiver <.. ActivateModuleCommand
 CommandReceiver <.. DeactivateModuleCommand
@@ -359,6 +367,9 @@ CommandReceiver <.. StatusCommand
 CommandReceiver <.. DamageCommand
 CommandReceiver <.. SetLoggerCommand
 CommandReceiver <.. SetFormatCommand
+SaveStationCommand ..> StationSaver
+LoadStationCommand ..> StationLoader
+LoadStationCommand ..> Station
 
 abstract class Handler {
     # next: Handler
@@ -380,6 +391,8 @@ class ListModulesHandler
 class SetLoggerHandler
 class SetFormatHandler
 class HelpHandler
+class SaveStationHandler
+class LoadStationHandler
 
 Handler <|-- ActivateHandler
 Handler <|-- DeactivateHandler
@@ -394,9 +407,74 @@ Handler <|-- SetLoggerHandler
 Handler <|-- SetFormatHandler
 Handler <|-- DamageHandler
 Handler <|-- HelpHandler
+Handler <|-- SaveStationHandler
+Handler <|-- LoadStationHandler
 
 Handler --> Handler : next
 
+
+' --- Сохранение и восстановление состояния (Memento) ---
+
+class StationMemento {
+  - modulesData: List<ModuleData>
+  - resourcesData: ResourcesData
+  - stateData: StationStateData
+  - activeEventsData: List<ActiveEventData>
+  - environmentData: EnvironmentData
+  - version: int
+  - checksum: String
+}
+
+class ModuleData
+class ResourcesData
+class StationStateData
+class ActiveEventData
+class EnvironmentData
+
+Station ..> StationMemento : создаёт и восстанавливает
+StationMemento *-- ModuleData
+StationMemento *-- ResourcesData
+StationMemento *-- StationStateData
+StationMemento *-- ActiveEventData
+StationMemento o-- EnvironmentData
+Module ..> ModuleData : restoreFromData(data)
+
+class StationSaver {
+  + save(station, filename): void
+}
+
+class StationLoader {
+  + load(filename): StationMemento
+}
+
+class FileValidator {
+  - {static} SIGNATURE: String
+  - {static} SUPPORTED_VERSION: int
+  + {static} validateSignature(signature): boolean
+  + {static} validateVersion(version): boolean
+  + {static} validateChecksum(data, checksum): boolean
+  + {static} validate(filename): boolean
+}
+
+class StationSerializer {
+  + {static} serialize(memento): String
+  + {static} deserialize(json): StationMemento
+}
+
+class JsonParser {
+  + parse(json): Object
+}
+
+StationSaver ..> Station : получает состояние
+StationSaver ..> StationSerializer
+StationLoader ..> FileValidator
+StationLoader ..> StationSerializer
+StationSerializer ..> JsonParser
+FileValidator ..> StationSerializer
+StationFacade ..> StationSaver
+StationFacade ..> StationLoader
+StationFacade ..> FileValidator
+StationFacade ..> LoggingProxy : журналирует SAVE / LOAD
 
 class LogEvent {
   - timestamp: LocalDateTime
