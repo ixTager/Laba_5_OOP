@@ -14,7 +14,6 @@ public class StationSaver {
     public void save(Station station, String filename) throws IOException {
         if (station == null)
             throw new IllegalArgumentException("Station cannot be null");
-
         if (filename == null || filename.isBlank())
             throw new IllegalArgumentException("Filename cannot be empty");
 
@@ -24,7 +23,6 @@ public class StationSaver {
     public void save(StationMemento memento, String filename) throws IOException {
         if (memento == null)
             throw new IllegalArgumentException("Memento cannot be null");
-
         if (filename == null || filename.isBlank())
             throw new IllegalArgumentException("Filename cannot be empty");
 

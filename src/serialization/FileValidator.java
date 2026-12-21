@@ -46,6 +46,9 @@ public final class FileValidator {
     }
 
     public static String readFile(String filename) throws IOException {
+        if (filename == null || filename.isEmpty())
+            throw new IOException("Filename cannot be null or empty");
+
         Path path = Path.of(filename);
 
         try (BufferedReader reader = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
@@ -53,9 +56,9 @@ public final class FileValidator {
         }
     }
 
-    public static String check(String fileContent) {
+    public static String check(String fileContent) throws IOException {
         if (fileContent == null)
-            return "File is empty";
+            throw new IOException("File content cannot be null");
 
         String[] parts = fileContent.split("\n", 3);
 

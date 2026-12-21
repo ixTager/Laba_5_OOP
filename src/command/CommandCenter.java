@@ -159,8 +159,8 @@ public class CommandCenter implements IObserver {
         logger.log(new LogEvent("ALERT", "STATION", message));
     }
 
-    void restoreStatistics(int totalDamage, int damageEvents, int activations, int moduleEnergyConsumed,
-                           int stationEnergyConsumed, Set<Integer> destroyedIds) {
+    void restoreStatistics(int totalDamage, int damageEvents, int activations,
+                           int moduleEnergyConsumed, int stationEnergyConsumed, Set<Integer> destroyedIds) {
         this.totalDamage = totalDamage;
         this.damageEvents = damageEvents;
         this.activations = activations;
@@ -181,13 +181,11 @@ public class CommandCenter implements IObserver {
 
         EnvironmentData environment;
 
-        if (proxy == null) {
+        if (proxy == null)
             environment = null;
-        }
-        else {
+        else
             environment = new EnvironmentData(proxy.getName(), proxy.getHazardLevel(), proxy.getTemperature(),
                     proxy.getRadiationLevel());
-        }
 
         StationStateData fullState = new StationStateData(state.maxModules(), state.currentModules(),
                 environmentTypeIndex(), state.saveTimestamp());
@@ -292,7 +290,7 @@ public class CommandCenter implements IObserver {
 
         List<ActiveEventData> restoredEvents = new ArrayList<>(events);
 
-        final EnvironmentProxy proxyToSet = newProxy;
+        EnvironmentProxy proxyToSet = newProxy;
 
         return () -> {
             if (proxyToSet != null)
@@ -340,6 +338,7 @@ public class CommandCenter implements IObserver {
         }
 
         flushDestroyed();
+
         activeEvents.replaceAll(e -> new ActiveEventData(e.type(), e.strength(),
                 e.remainingTime() - 1, e.affectedModuleIndex()));
         activeEvents.removeIf(e -> e.remainingTime() <= 0);

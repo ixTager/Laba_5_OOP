@@ -60,6 +60,7 @@ public final class JsonParser {
 
     private Map<String, Object> parseObject() {
         Map<String, Object> object = new LinkedHashMap<>();
+
         position++;
 
         skipWhitespace();

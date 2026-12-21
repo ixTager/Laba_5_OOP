@@ -206,10 +206,8 @@ public class Station implements Iterable<Module> {
     public void restore(StationMemento memento) {
         if (memento == null)
             throw new IllegalArgumentException("Memento cannot be null");
-
         if (memento.getVersion() != StationMemento.CURRENT_VERSION)
             throw new IllegalArgumentException("Unsupported memento version");
-
         if (memento.getResourcesData() == null || memento.getStateData() == null)
             throw new IllegalArgumentException("Memento does not contain station data");
 
@@ -218,7 +216,6 @@ public class Station implements Iterable<Module> {
 
         if (stateData.currentModules() != memento.getModulesData().size())
             throw new IllegalArgumentException("Module count does not match saved data");
-
         if (memento.getModulesData().size() > stateData.maxModules())
             throw new IllegalArgumentException("Saved module count exceeds maximum");
 

@@ -25,8 +25,7 @@ public class DefaultStationMediator implements StationMediator {
         this(station, commandCenter, moduleFactory, new NullLogger());
     }
 
-    public DefaultStationMediator(Station station, CommandCenter commandCenter,
-                                  ModuleFactory moduleFactory, ILogger logger) {
+    public DefaultStationMediator(Station station, CommandCenter commandCenter, ModuleFactory moduleFactory, ILogger logger) {
         if (station == null)
             throw new IllegalArgumentException("Station cannot be null");
         if (commandCenter == null)
